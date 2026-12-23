@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>wav-converter</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101117; color: #edf0f7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1000px; margin: auto; padding: 40px 24px; }
+    header { display: flex; align-items: center; gap: 16px; margin-bottom: 30px; }
+    .wave { background: #a4ffb5; border-radius: 14px; padding: 11px; color: #101117; }
+    h1 { font-size: 1.8rem; letter-spacing: -.05em; margin: 0 0 3px; }
+    h2 { font-size: 1.1rem; margin: 0 0 20px; }
+    p { line-height: 1.55; }
+    .muted, small { color: #a8adbf; }
+    header p { margin: 0; }
+    .badge { margin-left: auto; font-size: .75rem; border: 1px solid #3b4552; padding: 6px 10px; border-radius: 20px; color: #a4ffb5; }
+    .card { background: #1b1d27; border: 1px solid #303341; border-radius: 16px; padding: 24px; margin-bottom: 18px; }
+    label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: 9px; }
+    input, select, button { font: inherit; }
+    input[type=text], select { width: 100%; border: 1px solid #4d5264; border-radius: 8px; padding: 12px; color: inherit; background: #101117; min-width: 0; }
+    input:focus, select:focus, button:focus-visible { outline: 2px solid #a4ffb5; outline-offset: 3px; }
+    button { padding: 11px 16px; border: 1px solid #50556a; border-radius: 8px; background: #282b3a; color: inherit; cursor: pointer; font-weight: 600; }
+    button:hover:not(:disabled) { background: #34394b; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.primary { background: #a4ffb5; color: #101117; border-color: #a4ffb5; }
+    button.primary:hover:not(:disabled) { background: #c1ffcc; }
+    .danger { color: #ffbab5; }
+    .row { display: flex; gap: 10px; }
+    .row input { flex: 1; }
+    .row button { flex-shrink: 0; }
+    .field { margin-bottom: 22px; }
+    .field:last-child { margin-bottom: 0; }
+    .help { margin: 8px 0 0; font-size: .82rem; color: #a8adbf; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+    .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 20px 0; }
+    .stat { border-radius: 10px; background: #12141d; padding: 15px 12px; }
+    .stat strong { font-size: 1.7rem; display: block; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+    .stat span { color: #a8adbf; font-size: .78rem; }
+    .stat.accent strong { color: #a4ffb5; }
+    .stat.error strong { color: #ffbab5; }
+    progress { width: 100%; accent-color: #a4ffb5; height: 12px; display: block; margin: 18px 0 10px; }
+    #current, #analyzedPaths, #logPath { overflow-wrap: anywhere; font-size: .83rem; }
+    #confirmMessage { overflow-wrap: anywhere; }
+    #status { font-weight: 600; margin: 0; }
+    .notice { border-left: 3px solid #e6c77e; background: #342d1e; color: #ffe5ae; padding: 12px; border-radius: 4px; font-size: .88rem; }
+    .error-box { background: #3a2027; color: #ffcfcc; border: 1px solid #925763; border-radius: 8px; padding: 14px; margin-bottom: 18px; overflow-wrap: anywhere; white-space: pre-wrap; }
+    [hidden] { display: none !important; }
+    details { margin-top: 20px; }
+    summary { cursor: pointer; font-weight: 600; }
+    .issue { border-top: 1px solid #393d4b; padding: 12px 0; overflow-wrap: anywhere; }
+    .issue strong { display: block; font-size: .85rem; }
+    .issue p { color: #ffbab5; white-space: pre-wrap; font-size: .8rem; margin: 5px 0; }
+    #issues { max-height: 300px; overflow: auto; margin-top: 10px; }
+    footer { display: flex; align-items: center; gap: 20px; justify-content: space-between; font-size: .8rem; color: #a8adbf; }
+    dialog { background: #1b1d27; color: inherit; border: 1px solid #50556a; border-radius: 16px; padding: 24px; max-width: 760px; width: calc(100% - 32px); }
+    dialog::backdrop { background: #000a; }
+    .dialog-header { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+    .dialog-header h2 { margin-top: 8px; }
+    .shortcuts { display: flex; gap: 7px; flex-wrap: wrap; margin: 15px 0; }
+    .shortcuts button { font-size: .8rem; padding: 8px 10px; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+    #folders { height: min(350px, 42vh); overflow: auto; border: 1px solid #393d4b; border-radius: 8px; padding: 8px; }
+    #folders button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 11px; font-weight: 400; overflow-wrap: anywhere; }
+    #folders button:hover { background: #34394b; }
+    #folderError { margin-top: 16px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60vh; overflow: auto; font-size: .78rem; }
+    .check-label { display: flex; align-items: center; gap: 10px; font-weight: 400; }
+    input[type=checkbox] { width: 20px; height: 20px; accent-color: #a4ffb5; flex-shrink: 0; }
+    @media (max-width: 650px) {
+      main { padding: 22px 14px; }
+      .card { padding: 18px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .row { flex-wrap: wrap; }
+      .row input { flex-basis: 100%; }
+      .badge { display: none; }
+      footer { align-items: start; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="wave" aria-hidden="true">
+      <svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+        <path d="M3 12v6M9 6v18M15 2v26M21 8v14M27 12v6"/>
+      </svg>
+    </div>
+    <div><h1>wav-converter</h1><p class="muted">Audio listo para tu CDJ</p></div>
+    <span class="badge">LOCAL &middot; SIN INTERNET</span>
+  </header>
+
+  <div id="error" class="error-box" role="alert" hidden></div>
+  <section class="card" aria-labelledby="configurationTitle">
+    <h2 id="configurationTitle">1. Elige tus carpetas</h2>
+    <div class="field">
+      <label for="source">Carpeta de origen</label>
+      <div class="row">
+        <input id="source" type="text" spellcheck="false" autocomplete="off" placeholder="Selecciona tu biblioteca, pendrive o disco externo">
+        <button id="browseSource" type="button">Seleccionar origen</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="mode">Archivos resultantes</label>
+      <select id="mode">
+        <option value="copy">Guardar copias y conservar originales (recomendado)</option>
+        <option value="overwrite">Sobrescribir originales tras verificar el audio</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="speed">Velocidad de conversion</label>
+      <select id="speed">
+        <option value="1">Normal (un archivo a la vez)</option>
+        <option value="2">Rapida (dos archivos a la vez)</option>
+      </select>
+      <p class="help">La velocidad depende del ordenador y del disco. Ambos modos verifican cada resultado.</p>
+    </div>
+    <div id="destinationField" class="field">
+      <label for="destination">Carpeta de destino (opcional)</label>
+      <div class="row">
+        <input id="destination" type="text" spellcheck="false" autocomplete="off" placeholder="Por defecto: WAV-CDJ dentro del origen">
+        <button id="browseDestination" type="button">Seleccionar destino</button>
+      </div>
+      <p class="help">Puedes escribir una ruta nueva: se creara solo despues de confirmar.</p>
+    </div>
+    <p id="overwriteWarning" class="notice" hidden>Se sustituiran los originales NO compatibles. Haz antes una copia de seguridad.</p>
+    <p class="help">WAV PCM &middot; 16 bits &middot; 44.100 Hz &middot; estereo. Los archivos ya compatibles se omiten, no se copian.</p>
+    <div class="actions">
+      <button id="analyze" class="primary" type="button">Analizar archivos</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="resultsTitle">
+    <h2 id="resultsTitle">2. Revisa y convierte</h2>
+    <p id="status" role="status">Selecciona una carpeta para empezar.</p>
+    <p id="stale" class="notice" hidden>La configuracion ha cambiado. Espera la actualizacion o analiza de nuevo si has cambiado el origen.</p>
+    <div class="stats">
+      <div class="stat"><strong id="detected">0</strong><span>WAV detectados</span></div>
+      <div class="stat accent"><strong id="convertible">0</strong><span>A convertir</span></div>
+      <div class="stat"><strong id="compatible">0</strong><span>Ya compatibles</span></div>
+      <div class="stat"><strong id="existing">0</strong><span>Ya convertidos</span></div>
+      <div class="stat error"><strong id="errors">0</strong><span>Errores</span></div>
+    </div>
+    <p id="analyzedPaths" class="muted" hidden></p>
+    <progress id="progress" value="0" max="1" aria-label="Progreso por archivos"></progress>
+    <p id="progressText" class="help">Ningun archivo modificado.</p>
+    <p id="current" class="muted"></p>
+    <div class="actions">
+      <button id="convert" class="primary" type="button" disabled>Revisar y confirmar</button>
+      <button id="cancel" class="danger" type="button" disabled>Cancelar operacion</button>
+      <button id="viewLog" type="button" disabled>Ver registro</button>
+      <button id="checkCleanup" class="danger" type="button" disabled>Revisar archivos danados para eliminar</button>
+    </div>
+    <p id="logPath" class="muted"></p>
+    <details id="cleanupResults" hidden>
+      <summary>Avisos de revision o eliminacion</summary>
+      <pre id="cleanupResultsText"></pre>
+    </details>
+    <details id="issueDetails" hidden>
+      <summary>Archivos con errores</summary>
+      <div id="issues"></div>
+    </details>
+  </section>
+  <footer>
+    <span>El audio no sale de tu ordenador. Prueba algunas pistas en tu CDJ antes de convertir toda la biblioteca.</span>
+    <button id="quit" type="button">Salir</button>
+  </footer>
+</main>
+
+<dialog id="folderDialog" aria-labelledby="folderTitle">
+  <div class="dialog-header"><h2 id="folderTitle">Seleccionar carpeta</h2><button id="closeFolders" type="button">Cerrar</button></div>
+  <label for="folderPath">Ruta de la carpeta</label>
+  <div class="row"><input id="folderPath" type="text" spellcheck="false"><button id="goFolder" type="button">Ir</button></div>
+  <div class="shortcuts"><button id="homeFolder" type="button">Inicio</button><button id="parentFolder" type="button">Volver un nivel</button></div>
+  <div id="shortcuts" class="shortcuts" aria-label="Discos y ubicaciones"></div>
+  <p id="mountWarnings" class="notice" role="status" hidden></p>
+  <div id="folderError" class="error-box" role="alert" hidden></div>
+  <div id="folders" aria-label="Subcarpetas"></div>
+  <div class="actions"><button id="useFolder" class="primary" type="button" disabled>Usar esta carpeta</button></div>
+  <p class="help">Abre las subcarpetas haciendo clic o usa Volver un nivel para subir. Los discos externos aparecen entre las unidades o ubicaciones montadas.</p>
+</dialog>
+
+<dialog id="confirmation" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle">Confirmar operacion</h2>
+  <p id="confirmMessage"></p>
+  <p class="help">Se verificara cada conversion antes de guardar el resultado. Si un archivo falla, se registrara y se continuara con los demas.</p>
+  <label id="overwriteConsent" class="check-label" hidden><input id="acceptOverwrite" type="checkbox">Entiendo que se sustituiran originales y tengo una copia de seguridad.</label>
+  <div class="actions"><button id="confirmConvert" class="primary" type="button">Confirmar y empezar</button><button id="dismissConfirmation" type="button">Volver</button></div>
+</dialog>
+
+<dialog id="cleanupDialog" aria-labelledby="cleanupTitle">
+  <h2 id="cleanupTitle">Revisar eliminacion permanente</h2>
+  <p class="notice">Se eliminaran permanentemente los archivos mostrados, sin enviarlos a la papelera. Las carpetas que queden vacias tambien se eliminaran, sin borrar la carpeta de origen. Haz una copia de seguridad.</p>
+  <p id="cleanupCount"></p>
+  <pre id="cleanupFiles"></pre>
+  <details id="cleanupSkipped" hidden><summary>Archivos no seleccionados y motivos</summary><pre id="cleanupWarnings"></pre></details>
+  <label id="cleanupConsent" class="check-label"><input id="acceptCleanup" type="checkbox">He revisado las rutas y confirmo la eliminacion permanente.</label>
+  <div class="actions"><button id="confirmCleanup" class="danger" type="button" disabled>Eliminar archivos danados</button><button id="dismissCleanup" type="button">Volver sin eliminar</button></div>
+</dialog>
+
+<dialog id="logDialog" aria-labelledby="logTitle">
+  <div class="dialog-header"><h2 id="logTitle">Registro de la operacion</h2><button id="closeLog" type="button">Cerrar</button></div>
+  <pre id="logContent"></pre>
+</dialog>
+
+<script>
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const fragment = location.hash.slice(1);
+  if (fragment) {
+    sessionStorage.setItem("wav-converter-token", fragment);
+    history.replaceState(null, "", "/");
+  }
+  const token = fragment || sessionStorage.getItem("wav-converter-token") || "";
+  let state = null, initialized = false, dirty = false, requestBusy = false, closed = false;
+  let folderTarget = "source", listing = null, folderRequest = 0, cleanupPending = false;
+  let analyzedSource = "", refreshPending = false, refreshTimer = null, requestVersion = 0;
+
+  function showError(error, id = "error") {
+    $(id).textContent = error.message || String(error);
+    $(id).hidden = false;
+  }
+  async function api(path, body) {
+    const response = await fetch("/api/" + path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store"
+    });
+    if (!response.ok) {
+      let message = await response.text();
+      try { message = JSON.parse(message).error || message; } catch { /* The server can return a plain-text transport error. */ }
+      throw new Error(message || "No se pudo completar la solicitud.");
+    }
+    return response;
+  }
+  async function perform(action) {
+    $("error").hidden = true;
+    requestVersion++;
+    requestBusy = true;
+    controls();
+    try { await action(); } catch (error) { showError(error); }
+    finally { requestBusy = false; controls(); }
+  }
+  function controls() {
+    const active = state && ["analyzing", "converting", "checking", "cleaning"].includes(state.phase);
+    for (const id of ["source", "destination", "mode", "speed", "browseSource", "browseDestination"]) {
+      $(id).disabled = closed || active || requestBusy;
+    }
+    $("analyze").disabled = closed || active || requestBusy || !$("source").value.trim();
+    $("convert").disabled = closed || requestBusy || dirty || !state || state.phase !== "ready";
+    $("cancel").disabled = closed || requestBusy || !active;
+    $("quit").disabled = closed || requestBusy || active;
+    $("viewLog").disabled = closed || requestBusy || !state || !state.logPath;
+    $("checkCleanup").disabled = closed || requestBusy || dirty || active || !state ||
+      state.phase === "cleaned" || !state.issues.length;
+    $("destinationField").hidden = $("mode").value === "overwrite";
+    $("overwriteWarning").hidden = $("mode").value !== "overwrite";
+    $("stale").hidden = !dirty || !state || state.phase === "idle" || active;
+  }
+  function render(next) {
+    if (closed) return;
+    state = next;
+    if (refreshPending && next.phase !== "analyzing") {
+      refreshPending = false;
+      if (next.phase === "ready") dirty = false;
+    }
+    if (!initialized) {
+      $("source").value = next.config.source || "";
+      $("destination").value = next.config.destination || "";
+      $("mode").value = next.config.mode || "copy";
+      if (next.phase === "ready") analyzedSource = $("source").value.trim();
+      initialized = true;
+    }
+    for (const id of ["detected", "convertible", "compatible", "existing", "errors"]) {
+      $(id).textContent = next.summary[id];
+    }
+    $("status").textContent = next.message || "Selecciona una carpeta para empezar.";
+    $("current").textContent = next.current || "";
+    $("logPath").textContent = next.logPath ? "Registro: " + next.logPath : "";
+    $("analyzedPaths").hidden = !next.config.source;
+    $("analyzedPaths").textContent = "Origen analizado: " + next.config.source +
+      (next.config.mode === "copy" ? " | Destino: " + next.config.destination : " | Sobrescribir originales");
+    if (next.phase === "analyzing") {
+      $("progress").removeAttribute("value");
+      $("progressText").textContent = "Analizando " + next.summary.detected + " WAV. Ningun archivo modificado.";
+    } else if (next.phase === "checking" || next.phase === "cleaning") {
+      $("progress").removeAttribute("value");
+      $("progressText").textContent = next.phase === "checking"
+        ? "Verificando archivos con errores; no se ha eliminado nada."
+        : "Archivos eliminados: " + next.cleanupDeleted + " | Carpetas vacias eliminadas: " + next.cleanupFolders;
+    } else {
+      $("progress").max = Math.max(1, next.summary.convertible);
+      $("progress").value = next.processed;
+      $("progressText").textContent = "Procesados: " + next.processed + " / " + next.summary.convertible +
+        " | Convertidos correctamente: " + next.converted;
+    }
+    $("issueDetails").hidden = !next.issues.length;
+    $("cleanupResults").hidden = !next.cleanupWarnings.length;
+    $("cleanupResultsText").textContent = next.cleanupWarnings.map((item) => item.path + "\n" + item.message).join("\n\n");
+    $("issues").replaceChildren(...next.issues.map((issue) => {
+      const item = document.createElement("div");
+      item.className = "issue";
+      const path = document.createElement("strong"), message = document.createElement("p");
+      path.textContent = issue.path;
+      message.textContent = issue.message;
+      item.append(path, message);
+      return item;
+    }));
+    if (cleanupPending && next.phase !== "checking") {
+      cleanupPending = false;
+      if (next.cleanupId) {
+        $("cleanupCount").textContent = "Archivos identificados como danados: " + next.cleanupFiles.length + ".";
+        $("cleanupFiles").textContent = next.cleanupFiles.join("\n") || "No hay archivos confirmados como danados.";
+        $("cleanupSkipped").hidden = !next.cleanupWarnings.length;
+        $("cleanupWarnings").textContent = next.cleanupWarnings.map((item) => item.path + "\n" + item.message).join("\n\n");
+        $("cleanupConsent").hidden = !next.cleanupFiles.length;
+        $("acceptCleanup").checked = false;
+        $("confirmCleanup").disabled = true;
+        $("cleanupDialog").showModal();
+      }
+    }
+    controls();
+  }
+  async function refresh() {
+    render(await (await api("state")).json());
+  }
+  async function poll() {
+    if (closed) return;
+    const version = requestVersion;
+    try {
+      const next = await (await api("state")).json();
+      if (!requestBusy && version === requestVersion) render(next);
+    } catch (error) { showError(new Error("No hay conexion con la aplicacion local. " + error.message)); }
+    if (!closed) setTimeout(poll, 900);
+  }
+  function changed() {
+    dirty = true;
+    clearTimeout(refreshTimer);
+    controls();
+    if (!analyzedSource || $("source").value.trim() !== analyzedSource) return;
+    refreshTimer = setTimeout(() => perform(async () => {
+      if (!state || ["analyzing", "converting", "checking", "cleaning"].includes(state.phase)) return;
+      refreshPending = true;
+      try {
+        const response = await api("refresh", {
+          source: $("source").value, destination: $("destination").value, mode: $("mode").value
+        });
+        render(await response.json());
+      } catch (error) {
+        refreshPending = false;
+        throw error;
+      }
+    }), 500);
+  }
+  for (const id of ["source", "destination", "mode"]) $(id).addEventListener("input", changed);
+
+  $("analyze").onclick = () => perform(async () => {
+    clearTimeout(refreshTimer);
+    const response = await api("analyze", {
+      source: $("source").value, destination: $("destination").value, mode: $("mode").value
+    });
+    dirty = false;
+    analyzedSource = $("source").value.trim();
+    render(await response.json());
+  });
+  $("convert").onclick = () => {
+    if (!state || dirty || state.phase !== "ready") return;
+    const s = state.summary, overwrite = state.config.mode === "overwrite";
+    $("confirmMessage").textContent = "Detectados: " + s.detected + ". Se espera convertir " + s.convertible +
+      ". Compatibles: " + s.compatible + ". Ya convertidos: " + s.existing + ". Errores de analisis: " + s.errors +
+      ". Conversiones simultaneas: " + $("speed").value + ". " +
+      (overwrite ? "Se sustituiran los originales NO compatibles." : "Las copias se guardaran en: " + state.config.destination);
+    $("overwriteConsent").hidden = !overwrite;
+    $("acceptOverwrite").checked = false;
+    $("confirmConvert").disabled = overwrite;
+    $("confirmation").showModal();
+  };
+  $("acceptOverwrite").onchange = () => { $("confirmConvert").disabled = !$("acceptOverwrite").checked; };
+  $("dismissConfirmation").onclick = () => $("confirmation").close();
+  $("confirmConvert").onclick = () => perform(async () => {
+    $("confirmation").close();
+    render(await (await api("convert", { planId: state.planId, confirm: true, workers: Number($("speed").value) })).json());
+  });
+  $("cancel").onclick = () => perform(async () => { await api("cancel", {}); await refresh(); });
+  $("checkCleanup").onclick = () => perform(async () => {
+    const response = await api("cleanup/check", {});
+    cleanupPending = true;
+    render(await response.json());
+  });
+  $("acceptCleanup").onchange = () => { $("confirmCleanup").disabled = !$("acceptCleanup").checked; };
+  $("dismissCleanup").onclick = () => $("cleanupDialog").close();
+  $("confirmCleanup").onclick = () => perform(async () => {
+    $("cleanupDialog").close();
+    render(await (await api("cleanup/delete", { cleanupId: state.cleanupId, confirm: true })).json());
+  });
+  $("viewLog").onclick = () => perform(async () => {
+    $("logContent").textContent = await (await api("log")).text();
+    $("logDialog").showModal();
+  });
+  $("closeLog").onclick = () => $("logDialog").close();
+  $("quit").onclick = () => perform(async () => {
+    await api("shutdown", {});
+    closed = true;
+    $("status").textContent = "Aplicacion cerrada. Ya puedes cerrar esta pestana.";
+    controls();
+  });
+
+  async function loadFolders(path) {
+    const request = ++folderRequest;
+    $("folderError").hidden = true;
+    $("useFolder").disabled = true;
+    try {
+      const next = await (await api("folders?path=" + encodeURIComponent(path))).json();
+      if (request !== folderRequest) return;
+      listing = next;
+      $("mountWarnings").hidden = !next.warnings || !next.warnings.length;
+      $("mountWarnings").textContent = (next.warnings || []).join(" ");
+      $("folderPath").value = next.path;
+      const folders = next.folders.map((entry) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = entry.name + " /";
+        button.onclick = () => loadFolders(entry.path);
+        return button;
+      });
+      if (next.parent !== next.path) {
+        const parent = document.createElement("button");
+        parent.type = "button";
+        parent.textContent = ".. (Volver un nivel)";
+        parent.onclick = () => loadFolders(next.parent);
+        folders.unshift(parent);
+      }
+      if (!next.folders.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "No hay subcarpetas.";
+        folders.push(empty);
+      }
+      $("folders").replaceChildren(...folders);
+      $("shortcuts").replaceChildren(...next.shortcuts.map((entry) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = entry.name;
+        button.onclick = () => loadFolders(entry.path);
+        return button;
+      }));
+      $("useFolder").disabled = false;
+      $("parentFolder").disabled = next.parent === next.path;
+    } catch (error) {
+      if (request === folderRequest) showError(error, "folderError");
+    }
+  }
+  function browse(target) {
+    folderTarget = target;
+    $("folderTitle").textContent = target === "source" ? "Seleccionar origen" : "Seleccionar destino";
+    $("folderDialog").showModal();
+    loadFolders($(target).value.trim() || $("source").value.trim());
+  }
+  $("browseSource").onclick = () => browse("source");
+  $("browseDestination").onclick = () => browse("destination");
+  $("closeFolders").onclick = () => $("folderDialog").close();
+  $("homeFolder").onclick = () => loadFolders("");
+  $("parentFolder").onclick = () => { if (listing) loadFolders(listing.parent); };
+  $("goFolder").onclick = () => loadFolders($("folderPath").value);
+  $("folderPath").onkeydown = (event) => {
+    if (event.key === "Enter") { event.preventDefault(); loadFolders($("folderPath").value); }
+  };
+  $("useFolder").onclick = () => {
+    if (!listing) return;
+    $(folderTarget).value = listing.path;
+    $("folderDialog").close();
+    changed();
+  };
+  controls();
+  if (!token) showError(new Error("Sesion no disponible. Cierra esta pestana y abre wav-converter desde su lanzador."));
+  else poll();
+</script>
+</body>
+</html>

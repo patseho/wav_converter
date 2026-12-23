@@ -1,0 +1,41 @@
+wav-converter - Componentes de terceros
+
+Los lanzadores graficos incorporan el runtime y la biblioteca estandar de Go.
+Proyecto y fuentes: https://go.dev/
+Licencia BSD de Go conservada en licenses/go-LICENSE.
+La interfaz HTML/CSS/JS no utiliza bibliotecas, fuentes ni servicios externos.
+
+FFmpeg y FFprobe no son obra de wav-converter.
+Proyecto: https://ffmpeg.org/
+Licencias e informacion legal: https://ffmpeg.org/legal.html
+Fuentes de FFmpeg: https://ffmpeg.org/releases/
+
+Windows x64: FFmpeg 9.1 essentials, distribucion de Gyan Doshi.
+Pagina: https://www.gyan.dev/ffmpeg/builds/
+Archivo: https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+Fuentes/build: https://www.gyan.dev/ffmpeg/builds/#about-these-builds
+Se conserva la licencia incluida por el proveedor en licenses/windows-LICENSE.
+
+Linux x64: FFmpeg 9.1, distribucion de Martin Riedl.
+https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffmpeg.zip
+https://ffmpeg.martin-riedl.de/download/linux/amd64/1795205506_9.1/ffprobe.zip
+
+macOS Intel: FFmpeg 9.1, distribucion de Martin Riedl.
+https://ffmpeg.martin-riedl.de/download/macos/amd64/1795212433_9.1/ffmpeg.zip
+https://ffmpeg.martin-riedl.de/download/macos/amd64/1795212433_9.1/ffprobe.zip
+
+macOS Apple Silicon: FFmpeg 9.1, distribucion de Martin Riedl.
+https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffmpeg.zip
+https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffprobe.zip
+
+Pagina del proveedor: https://ffmpeg.martin-riedl.de/
+Scripts de compilacion y dependencias:
+https://git.martin-riedl.de/ffmpeg/build-script
+
+Se verificaron los SHA256 publicados de los archivos descargados.
+licenses/archive-checksums.txt conserva esos valores.
+licenses/GPL-3.0.txt contiene la licencia GPL version 3 de FFmpeg.
+Las compilaciones pueden incluir bibliotecas adicionales con sus licencias.
+Antes de redistribuir publicamente estos binarios, consulta las obligaciones
+de licencia y proporciona el codigo fuente correspondiente, incluidas las
+dependencias y los scripts de compilacion que correspondan.
