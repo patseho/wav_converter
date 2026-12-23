@@ -15,6 +15,16 @@ SOURCE = Path(__file__).resolve().parent
 PACKAGE = SOURCE.parent
 
 
+def check_tools():
+    for platform in ("windows-x64", "linux-x64", "macos-x64", "macos-arm64"):
+        for tool in ("ffmpeg", "ffprobe"):
+            name = tool + (".exe" if platform == "windows-x64" else "")
+            path = PACKAGE / "bin" / platform / name
+            with path.open("rb") as source:
+                if source.read(42).startswith(b"version https://git-lfs.github.com/spec/v1"):
+                    raise ValueError(f"{path} is a Git LFS pointer; run git lfs pull first")
+
+
 def universal_macho(intel, arm):
     images = [intel.read_bytes(), arm.read_bytes()]
     headers = []
@@ -34,6 +44,7 @@ def universal_macho(intel, arm):
 
 
 def build(go):
+    check_tools()
     environment = os.environ.copy()
     environment["CGO_ENABLED"] = "0"
     environment["GOTOOLCHAIN"] = "local"
@@ -81,10 +92,18 @@ def build(go):
 
 
 def package_zip():
+    check_tools()
     archive = PACKAGE.parent / "wav-converter.zip"
     with tempfile.TemporaryDirectory(prefix="wav-converter-zip-") as directory:
         temporary = Path(directory) / archive.name
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as output:
+            readme = PACKAGE.parent / "README.md"
+            entry = zipfile.ZipInfo.from_file(readme, f"{PACKAGE.name}/README.md")
+            entry.create_system = 3
+            entry.external_attr = (stat.S_IFREG | 0o644) << 16
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            with readme.open("rb") as source, output.open(entry, "w") as target:
+                shutil.copyfileobj(source, target)
             for path in sorted(PACKAGE.rglob("*")):
                 if not path.is_file() or "__pycache__" in path.parts or path.name == ".DS_Store":
                     continue

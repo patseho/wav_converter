@@ -8,6 +8,12 @@ Incluye **interfaz grafica** con explorador de carpetas, analisis previo,
 confirmacion, progreso, cancelacion, consulta del registro y revision opcional
 de archivos danados. Los scripts originales siguen disponibles como alternativa.
 
+## Descargar
+
+Descarga el ZIP adjunto a la [ultima version](https://github.com/patseho/wav_converter/releases/latest)
+y descomprimelo en una carpeta nueva. Los archivos automaticos de codigo fuente
+de GitHub no incluyen el paquete portable completo.
+
 ## Sistemas
 
 - Windows x64, Windows 10/11.
@@ -211,14 +217,14 @@ scripts; la interfaz muestra los resultados y errores en pantalla.
 Los binarios portables se buscan en `bin/windows-x64`, `bin/linux-x64`,
 `bin/macos-x64` o `bin/macos-arm64`. Si falta alguno, se busca en `PATH`.
 No hay descargas automaticas durante una conversion.
-Consulta [THIRD-PARTY.txt](THIRD-PARTY.txt) para procedencia y licencias.
+Consulta `THIRD-PARTY.txt` dentro de `wav-converter` para procedencia y licencias.
 
 ### Pruebas y compilacion (solo desarrollo)
 
 La interfaz esta implementada en Go, sin modulos externos, con HTML/CSS/JS
 incrustado en los ejecutables. Go no es necesario para usar el paquete.
 
-Desde `gui`, con Go instalado:
+Desde `wav-converter/gui`, con Go instalado:
 
 ```text
 go test ./...
@@ -231,17 +237,19 @@ Las pruebas habituales verifican conversiones reales, errores por archivo,
 sobrescritura, originales modificados, cancelacion, confirmacion y rutas.
 
 Para reconstruir los cuatro binarios (Windows x64, Linux x64 y las dos
-arquitecturas macOS), la aplicacion universal macOS y el ZIP, desde esta
-carpeta y con Go y Python 3 instalados:
+arquitecturas macOS), la aplicacion universal macOS y el ZIP, desde la raiz
+del repositorio y con Go y Python 3 instalados:
 
 ```text
-python gui/build.py
+python wav-converter/gui/build.py
 ```
 
-El empaquetado conserva permisos de ejecucion y comprueba el CRC del ZIP.
-La carpeta `bin` debe contener previamente los FFmpeg/FFprobe correspondientes.
+El empaquetado incluye este README, conserva permisos de ejecucion y comprueba
+el CRC del ZIP. La carpeta `wav-converter/bin` debe contener previamente los
+FFmpeg/FFprobe correspondientes; tras clonar, ejecuta `git lfs pull` para
+descargarlos. El ZIP y los lanzadores compilados son locales y no se versionan.
 
-Pruebas de los scripts originales, con Python 3 instalado:
+Pruebas de los scripts originales, desde `wav-converter` y con Python 3 instalado:
 
 ```powershell
 python .\tests\test_conversion.py
