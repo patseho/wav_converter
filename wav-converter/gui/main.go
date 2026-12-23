@@ -82,6 +82,30 @@ func apiHandler(a *application, token, host string, shutdown func()) http.Handle
 		}
 		respond(w, http.StatusOK, listing)
 	})
+	mux.HandleFunc("POST /api/pick-folder", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Target      string `json:"target"`
+			InitialPath string `json:"initialPath"`
+		}
+		if err := decodeRequest(w, r, &body); err != nil {
+			requestError(w, err)
+			return
+		}
+		if body.Target != "source" && body.Target != "destination" {
+			requestError(w, errors.New("elige origen o destino"))
+			return
+		}
+		if !nativeFolderPickerAvailable() {
+			respond(w, http.StatusOK, map[string]any{"available": false, "selected": false})
+			return
+		}
+		path, selected, err := pickFolder(r.Context(), body.Target, body.InitialPath)
+		if err != nil {
+			requestError(w, err)
+			return
+		}
+		respond(w, http.StatusOK, map[string]any{"available": true, "path": path, "selected": selected})
+	})
 	mux.HandleFunc("POST /api/analyze", func(w http.ResponseWriter, r *http.Request) {
 		var c config
 		if err := decodeRequest(w, r, &c); err != nil {

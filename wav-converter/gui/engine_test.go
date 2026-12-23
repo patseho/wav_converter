@@ -461,10 +461,14 @@ func TestFoldersAndHTTPConfirmation(t *testing.T) {
 			t.Fatalf("se permitio acceso sin sesion: %d", got)
 		}
 	}
+	w := request("POST", "/api/pick-folder", `{"target":"invalid"}`, "test-token", "")
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("se permitio un objetivo nativo invalido: %d %s", w.Code, w.Body)
+	}
 	if got := request("POST", "/api/cancel", "{}", "test-token", "https://example.invalid").Code; got != http.StatusForbidden {
 		t.Fatalf("se permitio un origen externo: %d", got)
 	}
-	w := request("GET", "/api/state", "", "test-token", "")
+	w = request("GET", "/api/state", "", "test-token", "")
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"issues":[]`) {
 		t.Fatalf("estado inicial no valido: %s", w.Body)
 	}
@@ -522,6 +526,20 @@ func TestCancelAllowsAnotherAnalysis(t *testing.T) {
 	if s := waitPhase(t, a); s.Phase != "ready" {
 		t.Fatalf("la sesion no se puede reutilizar: %+v", s)
 	}
+}
+
+func TestNativeFolderPickerCapabilitySurvivesAnalysis(t *testing.T) {
+	a := newApplication(tools{})
+	if a.snapshot().NativeFolderPicker != nativeFolderPickerAvailable() {
+		t.Fatal("la capacidad inicial del selector no coincide con la plataforma")
+	}
+	if err := a.startAnalysis(config{Source: t.TempDir(), Mode: "copy"}); err != nil {
+		t.Fatal(err)
+	}
+	if s := waitPhase(t, a); s.NativeFolderPicker != nativeFolderPickerAvailable() {
+		t.Fatalf("se perdio la capacidad del selector: %+v", s)
+	}
+	a.close()
 }
 
 func TestConcurrentAnalysisBoundsResultsAndCancellation(t *testing.T) {

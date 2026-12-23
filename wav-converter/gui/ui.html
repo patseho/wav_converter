@@ -98,7 +98,7 @@
       <label for="source">Carpeta de origen</label>
       <div class="row">
         <input id="source" type="text" spellcheck="false" autocomplete="off" placeholder="Selecciona tu biblioteca, pendrive o disco externo">
-        <button id="browseSource" type="button">Seleccionar origen</button>
+        <button id="browseSource" type="button">Seleccionar carpeta...</button>
       </div>
     </div>
     <div class="field">
@@ -120,7 +120,7 @@
       <label for="destination">Carpeta de destino (opcional)</label>
       <div class="row">
         <input id="destination" type="text" spellcheck="false" autocomplete="off" placeholder="Por defecto: WAV-CDJ dentro del origen">
-        <button id="browseDestination" type="button">Seleccionar destino</button>
+        <button id="browseDestination" type="button">Seleccionar destino...</button>
       </div>
       <p class="help">Puedes escribir una ruta nueva: se creara solo despues de confirmar.</p>
     </div>
@@ -457,8 +457,31 @@
     $("folderDialog").showModal();
     loadFolders($(target).value.trim() || $("source").value.trim());
   }
-  $("browseSource").onclick = () => browse("source");
-  $("browseDestination").onclick = () => browse("destination");
+  async function selectFolder(target) {
+    if (!state || !state.nativeFolderPicker) {
+      browse(target);
+      return;
+    }
+    await perform(async () => {
+      try {
+        const response = await api("pick-folder", {
+          target, initialPath: $(target).value.trim() || $("source").value.trim()
+        });
+        const result = await response.json();
+        if (!result.available) {
+          browse(target);
+        } else if (result.selected) {
+          $(target).value = result.path;
+          changed();
+        }
+      } catch (error) {
+        showError(error);
+        browse(target);
+      }
+    });
+  }
+  $("browseSource").onclick = () => selectFolder("source");
+  $("browseDestination").onclick = () => selectFolder("destination");
   $("closeFolders").onclick = () => $("folderDialog").close();
   $("homeFolder").onclick = () => loadFolders("");
   $("parentFolder").onclick = () => { if (listing) loadFolders(listing.parent); };

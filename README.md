@@ -21,7 +21,10 @@ de GitHub no incluyen el paquete portable completo.
 - Interfaz macOS: macOS 13 o posterior, Intel y Apple Silicon.
 - Scripts macOS: macOS 12 o posterior, con los mismos FFmpeg incluidos.
 - Para la interfaz: navegador moderno (Edge, Chrome, Firefox o Safari actualizado).
-- Solo para los scripts: PowerShell 5.1/7 en Windows o Bash en Linux/macOS.
+- Selector nativo: Windows PowerShell 5.1 en Windows, `osascript` en macOS,
+  o `zenity`, `kdialog`, `yad` o `qarma` en Linux. Si no hay selector nativo
+  disponible, la misma opcion abre el explorador integrado.
+- Para los scripts: PowerShell 5.1/7 en Windows o Bash en Linux/macOS.
 
 Copia o descomprime **la carpeta completa**, incluida `bin`, en cualquier
 ordenador o pendrive. Los ejecutables de un sistema no sirven en otro:
@@ -40,12 +43,13 @@ No necesitas abrir una terminal ni instalar Go o Python:
 Cada sistema usa su propio lanzador: no existe un ejecutable comun a los tres.
 La aplicacion macOS detecta la arquitectura y usa el FFmpeg correspondiente.
 
-1. Pulsa **Seleccionar origen**. El explorador muestra el nombre y la ruta de
-   las unidades de Windows y los volumenes montados de Linux/macOS. Usa
-   **Volver un nivel** o `..` para subir a la carpeta anterior. En macOS
-   se usa el nombre del punto de montaje; en Linux se usa la etiqueta cuando
-   esta disponible. Si no se puede leer una etiqueta, se indica junto a la
-   ruta; las unidades de red de Windows no consultan su etiqueta.
+1. Pulsa **Seleccionar carpeta**. La aplicacion detecta el sistema y abre el
+   selector nativo disponible (Windows, macOS o el entorno Linux). Si no hay
+   uno disponible o no puede abrirse, se abre el explorador integrado, que
+   permite subir con **Volver un nivel** o `..`.
+   En el explorador integrado, macOS muestra el nombre del punto de montaje;
+   Linux muestra la etiqueta cuando esta disponible. Si no se puede leer una
+   etiqueta, se indica junto a la ruta.
 2. Elige guardar copias o sobrescribir. Puedes seleccionar el destino o
    escribir una carpeta nueva; dejarlo vacio usa `WAV-CDJ` dentro del origen.
    Elige la velocidad: **Normal** convierte un archivo a la vez y **Rapida**

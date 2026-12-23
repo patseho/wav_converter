@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os/exec"
 	"runtime"
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -13,6 +15,60 @@ func audioCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
 	command := exec.CommandContext(ctx, name, args...)
 	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
 	return command
+}
+
+func nativeFolderPickerAvailable() bool {
+	_, err := exec.LookPath("powershell.exe")
+	return err == nil
+}
+
+var runWindowsFolderPicker = windowsFolderPicker
+
+func pickFolder(ctx context.Context, target, initialPath string) (string, bool, error) {
+	return runWindowsFolderPicker(ctx, target, initialPath)
+}
+
+func windowsFolderPicker(ctx context.Context, target, initialPath string) (string, bool, error) {
+	request, err := json.Marshal(struct {
+		Target      string `json:"target"`
+		InitialPath string `json:"initialPath"`
+	}{Target: target, InitialPath: initialPath})
+	if err != nil {
+		return "", false, err
+	}
+	script := `$ErrorActionPreference = 'Stop'
+[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Add-Type -AssemblyName System.Windows.Forms
+$request = [Console]::In.ReadToEnd() | ConvertFrom-Json
+$dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+$dialog.Description = if ($request.target -eq 'source') { 'Selecciona la carpeta de origen' } else { 'Selecciona la carpeta de destino' }
+$dialog.ShowNewFolderButton = $request.target -eq 'destination'
+if ([System.IO.Directory]::Exists($request.initialPath)) { $dialog.SelectedPath = $request.initialPath }
+if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+  [Console]::Out.Write($dialog.SelectedPath)
+}
+$dialog.Dispose()`
+	command := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-STA", "-NonInteractive",
+		"-WindowStyle", "Hidden", "-Command", script)
+	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: 0x08000000}
+	command.Stdin = strings.NewReader(string(request))
+	output, err := command.Output()
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", false, ctx.Err()
+		}
+		var detail []byte
+		if exitErr, ok := err.(*exec.ExitError); ok {
+			detail = exitErr.Stderr
+		}
+		return "", false, commandError("selector de carpetas de Windows", detail, err)
+	}
+	path := strings.TrimRight(string(output), "\r\n")
+	if path == "" {
+		return "", false, nil
+	}
+	return path, true, nil
 }
 
 var (

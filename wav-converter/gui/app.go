@@ -13,21 +13,22 @@ import (
 )
 
 type state struct {
-	Phase           string   `json:"phase"`
-	Config          config   `json:"config"`
-	Summary         summary  `json:"summary"`
-	Issues          []issue  `json:"issues"`
-	PlanID          string   `json:"planId"`
-	Processed       int      `json:"processed"`
-	Converted       int      `json:"converted"`
-	Current         string   `json:"current"`
-	LogPath         string   `json:"logPath"`
-	Message         string   `json:"message"`
-	CleanupID       string   `json:"cleanupId"`
-	CleanupFiles    []string `json:"cleanupFiles"`
-	CleanupWarnings []issue  `json:"cleanupWarnings"`
-	CleanupDeleted  int      `json:"cleanupDeleted"`
-	CleanupFolders  int      `json:"cleanupFolders"`
+	NativeFolderPicker bool     `json:"nativeFolderPicker"`
+	Phase              string   `json:"phase"`
+	Config             config   `json:"config"`
+	Summary            summary  `json:"summary"`
+	Issues             []issue  `json:"issues"`
+	PlanID             string   `json:"planId"`
+	Processed          int      `json:"processed"`
+	Converted          int      `json:"converted"`
+	Current            string   `json:"current"`
+	LogPath            string   `json:"logPath"`
+	Message            string   `json:"message"`
+	CleanupID          string   `json:"cleanupId"`
+	CleanupFiles       []string `json:"cleanupFiles"`
+	CleanupWarnings    []issue  `json:"cleanupWarnings"`
+	CleanupDeleted     int      `json:"cleanupDeleted"`
+	CleanupFolders     int      `json:"cleanupFolders"`
 }
 
 type application struct {
@@ -53,7 +54,7 @@ type conversionFailure struct {
 func newApplication(t tools) *application {
 	return &application{
 		tools:    t,
-		state:    state{Phase: "idle", Config: config{Mode: "copy"}},
+		state:    state{Phase: "idle", Config: config{Mode: "copy"}, NativeFolderPicker: nativeFolderPickerAvailable()},
 		lastSeen: time.Now(),
 	}
 }
@@ -114,7 +115,10 @@ func (a *application) startAnalysisMode(c config, incremental bool) error {
 	a.plan = nil
 	a.cleanup = nil
 	old := a.state
-	a.state = state{Phase: "analyzing", Config: c, Message: "Analizando WAV; no se modificara ningun archivo."}
+	a.state = state{
+		Phase: "analyzing", Config: c, Message: "Analizando WAV; no se modificara ningun archivo.",
+		NativeFolderPicker: nativeFolderPickerAvailable(),
+	}
 	if incremental {
 		a.state.Message = "Actualizando el analisis; no se modificara ningun archivo."
 		a.state.LogPath = old.LogPath
