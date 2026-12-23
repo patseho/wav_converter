@@ -75,6 +75,7 @@ var (
 	kernel32             = syscall.NewLazyDLL("kernel32.dll")
 	replaceFile          = kernel32.NewProc("ReplaceFileW")
 	getDrives            = kernel32.NewProc("GetLogicalDrives")
+	getVolumePathName    = kernel32.NewProc("GetVolumePathNameW")
 	getVolumeInformation = kernel32.NewProc("GetVolumeInformationW")
 	getDriveType         = kernel32.NewProc("GetDriveTypeW")
 	setThreadErrorMode   = kernel32.NewProc("SetThreadErrorMode")
@@ -99,10 +100,10 @@ func publish(temporary, target string, overwrite bool) error {
 	return nil
 }
 
-func volumeLabel(path string) (name string, resultErr error) {
-	root, err := syscall.UTF16PtrFromString(path)
+func volumeInformation(path string) (name, filesystem string, resultErr error) {
+	input, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	// Removable drives without media must not display a blocking system dialog.
 	runtime.LockOSThread()
@@ -110,39 +111,63 @@ func volumeLabel(path string) (name string, resultErr error) {
 	var previous uint32
 	ok, _, callErr := setThreadErrorMode.Call(1, uintptr(unsafe.Pointer(&previous)))
 	if ok == 0 {
-		return "", callErr
+		return "", "", callErr
 	}
 	defer func() {
 		if ok, _, err := setThreadErrorMode.Call(uintptr(previous), 0); ok == 0 {
 			name = ""
+			filesystem = ""
 			resultErr = fmt.Errorf("no se pudo restaurar el modo de errores: %w", err)
 		}
 	}()
-	if kind, _, _ := getDriveType.Call(uintptr(unsafe.Pointer(root))); kind == 4 {
-		return "", fmt.Errorf("unidad de red")
+	var volumeRoot [261]uint16
+	ok, _, callErr = getVolumePathName.Call(
+		uintptr(unsafe.Pointer(input)), uintptr(unsafe.Pointer(&volumeRoot[0])), uintptr(len(volumeRoot)))
+	if ok == 0 {
+		return "", "", fmt.Errorf("no se pudo localizar el volumen: %w", callErr)
+	}
+	root := uintptr(unsafe.Pointer(&volumeRoot[0]))
+	if kind, _, _ := getDriveType.Call(root); kind == 4 {
+		return "", "", fmt.Errorf("unidad de red")
 	}
 	var label [261]uint16
+	var fileSystemName [261]uint16
 	ok, _, callErr = getVolumeInformation.Call(
-		uintptr(unsafe.Pointer(root)), uintptr(unsafe.Pointer(&label[0])), uintptr(len(label)),
-		0, 0, 0, 0, 0)
+		root, uintptr(unsafe.Pointer(&label[0])), uintptr(len(label)),
+		0, 0, 0, uintptr(unsafe.Pointer(&fileSystemName[0])), uintptr(len(fileSystemName)))
 	if ok == 0 {
-		return "", callErr
+		return "", "", fmt.Errorf("no se pudo consultar el volumen: %w", callErr)
 	}
-	return syscall.UTF16ToString(label[:]), nil
+	return syscall.UTF16ToString(label[:]), syscall.UTF16ToString(fileSystemName[:]), nil
 }
 
-func driveFolders(mask uint32, labelFor func(string) (string, error)) []folder {
+func filesystemForPath(path string) (string, error) {
+	path, err := existingFilesystemPath(path)
+	if err != nil {
+		return "", err
+	}
+	_, filesystem, err := volumeInformation(path)
+	if err != nil {
+		return "", fmt.Errorf("no se pudo consultar el sistema de archivos: %w", err)
+	}
+	return filesystem, nil
+}
+
+func driveFolders(mask uint32, informationFor func(string) (string, string, error)) []folder {
 	var result []folder
 	for index := 0; index < 26; index++ {
 		if mask&(1<<index) != 0 {
 			path := fmt.Sprintf("%c:\\", 'A'+index)
-			label, err := labelFor(path)
+			label, filesystem, err := informationFor(path)
 			if err != nil {
 				label = "Etiqueta no disponible"
+				filesystem = "No disponible"
 			} else if label == "" {
 				label = "Sin etiqueta"
 			}
-			result = append(result, folder{Name: fmt.Sprintf("%s (%s)", label, path), Path: path})
+			result = append(result, folder{
+				Name: fmt.Sprintf("%s (%s)", label, path), Path: path, FileSystem: filesystem,
+			})
 		}
 	}
 	return result
@@ -153,7 +178,7 @@ func mountedFolders() ([]folder, []string) {
 	if mask == 0 {
 		return nil, []string{fmt.Sprintf("No se pudieron enumerar las unidades: %v", err)}
 	}
-	return driveFolders(uint32(mask), volumeLabel), nil
+	return driveFolders(uint32(mask), volumeInformation), nil
 }
 
 func openURL(url string) error {

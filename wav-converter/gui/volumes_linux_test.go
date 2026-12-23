@@ -17,9 +17,9 @@ func TestLinuxMountsShowLabelsAndPreserveMountPaths(t *testing.T) {
 		"/dev/sdc1": "Archivo",
 	})
 	expected := []folder{
-		{Name: "Música USB (/media/user/DJ USB)", Path: "/media/user/DJ USB"},
-		{Name: "network drive (etiqueta no disponible) (/mnt/network drive)", Path: "/mnt/network drive"},
-		{Name: "Archivo (/srv/archive)", Path: "/srv/archive"},
+		{Name: "Música USB (/media/user/DJ USB)", Path: "/media/user/DJ USB", FileSystem: "FAT (vfat; subtipo no disponible)"},
+		{Name: "network drive (etiqueta no disponible) (/mnt/network drive)", Path: "/mnt/network drive", FileSystem: "9p"},
+		{Name: "Archivo (/srv/archive)", Path: "/srv/archive", FileSystem: "ext4"},
 	}
 	if !reflect.DeepEqual(result, expected) {
 		t.Fatalf("volumenes incorrectos: %#v", result)

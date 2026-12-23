@@ -82,6 +82,14 @@ func apiHandler(a *application, token, host string, shutdown func()) http.Handle
 		}
 		respond(w, http.StatusOK, listing)
 	})
+	mux.HandleFunc("GET /api/filesystem", func(w http.ResponseWriter, r *http.Request) {
+		filesystem, err := filesystemForPath(r.URL.Query().Get("path"))
+		if err != nil {
+			requestError(w, err)
+			return
+		}
+		respond(w, http.StatusOK, map[string]string{"fileSystem": filesystem})
+	})
 	mux.HandleFunc("POST /api/pick-folder", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Target      string `json:"target"`

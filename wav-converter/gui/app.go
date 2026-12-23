@@ -199,6 +199,9 @@ func (a *application) startConversionWithWorkers(id string, workers int) error {
 	if a.state.Phase != "ready" || a.plan == nil || id == "" || id != a.state.PlanID {
 		return errors.New("el analisis no esta disponible; vuelve a analizar")
 	}
+	if len(a.plan.Jobs) == 0 {
+		return errors.New("no hay archivos pendientes de conversion")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
 	p := a.plan
@@ -527,8 +530,9 @@ func (a *application) close() {
 }
 
 type folder struct {
-	Name string `json:"name"`
-	Path string `json:"path"`
+	Name       string `json:"name"`
+	Path       string `json:"path"`
+	FileSystem string `json:"fileSystem,omitempty"`
 }
 
 type folderListing struct {

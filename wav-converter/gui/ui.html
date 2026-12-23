@@ -124,6 +124,8 @@
       </div>
       <p class="help">Puedes escribir una ruta nueva: se creara solo despues de confirmar.</p>
     </div>
+    <p id="filesystemStatus" class="help" hidden></p>
+    <p id="filesystemWarning" class="notice" hidden>El destino no es FAT/FAT32 o no se pudo verificar. Si es un disco que conectaras al reproductor, la compatibilidad depende del modelo; el DN-SC2900 no documenta NTFS. Para una compatibilidad mas amplia con Denon y Pioneer, comprueba el manual y considera FAT32. wav-converter no formatea discos.</p>
     <p id="overwriteWarning" class="notice" hidden>Se sustituiran los originales NO compatibles. Haz antes una copia de seguridad.</p>
     <p class="help">WAV PCM &middot; 16 bits &middot; 44.100 Hz &middot; estereo. Los archivos ya compatibles se omiten, no se copian.</p>
     <div class="actions">
@@ -163,7 +165,7 @@
     </details>
   </section>
   <footer>
-    <span>El audio no sale de tu ordenador. Prueba algunas pistas en tu CDJ antes de convertir toda la biblioteca.</span>
+    <span>Tus archivos se procesan en este ordenador; no se suben a Internet. Antes de convertir toda tu biblioteca, prueba algunos archivos en tu reproductor.</span>
     <button id="quit" type="button">Salir</button>
   </footer>
 </main>
@@ -216,6 +218,7 @@
   let state = null, initialized = false, dirty = false, requestBusy = false, closed = false;
   let folderTarget = "source", listing = null, folderRequest = 0, cleanupPending = false;
   let analyzedSource = "", refreshPending = false, refreshTimer = null, requestVersion = 0;
+  let filesystemTimer = null, filesystemRequest = 0;
 
   function showError(error, id = "error") {
     $(id).textContent = error.message || String(error);
@@ -249,7 +252,11 @@
       $(id).disabled = closed || active || requestBusy;
     }
     $("analyze").disabled = closed || active || requestBusy || !$("source").value.trim();
-    $("convert").disabled = closed || requestBusy || dirty || !state || state.phase !== "ready";
+    const conversionReady = state && state.phase === "ready";
+    const hasConvertibleFiles = conversionReady && state.summary.convertible > 0;
+    $("convert").disabled = closed || requestBusy || dirty || !hasConvertibleFiles;
+    $("convert").textContent = conversionReady && !hasConvertibleFiles
+      ? "Nada que convertir" : "Revisar y confirmar";
     $("cancel").disabled = closed || requestBusy || !active;
     $("quit").disabled = closed || requestBusy || active;
     $("viewLog").disabled = closed || requestBusy || !state || !state.logPath;
@@ -338,6 +345,7 @@
   function changed() {
     dirty = true;
     clearTimeout(refreshTimer);
+    scheduleFilesystemCheck();
     controls();
     if (!analyzedSource || $("source").value.trim() !== analyzedSource) return;
     refreshTimer = setTimeout(() => perform(async () => {
@@ -354,7 +362,38 @@
       }
     }), 500);
   }
-  for (const id of ["source", "destination", "mode"]) $(id).addEventListener("input", changed);
+  for (const id of ["source", "destination"]) $(id).addEventListener("input", changed);
+  $("mode").addEventListener("change", changed);
+
+  function scheduleFilesystemCheck() {
+    clearTimeout(filesystemTimer);
+    const request = ++filesystemRequest;
+    filesystemTimer = setTimeout(() => checkFilesystem(request), 300);
+  }
+  async function checkFilesystem(request) {
+    const path = $("mode").value === "overwrite"
+      ? $("source").value.trim()
+      : $("destination").value.trim() || $("source").value.trim();
+    const status = $("filesystemStatus"), warning = $("filesystemWarning");
+    if (!path) {
+      status.hidden = true;
+      warning.hidden = true;
+      return;
+    }
+    status.hidden = false;
+    status.textContent = "Comprobando el sistema de archivos del destino...";
+    warning.hidden = true;
+    try {
+      const result = await (await api("filesystem?path=" + encodeURIComponent(path))).json();
+      if (request !== filesystemRequest) return;
+      status.textContent = "Sistema de archivos del destino: " + result.fileSystem;
+      warning.hidden = /^FAT(?:16|32)?(?:\b|$|\s*\()/i.test(result.fileSystem);
+    } catch (error) {
+      if (request !== filesystemRequest) return;
+      status.textContent = "No se pudo determinar el sistema de archivos: " + error.message;
+      warning.hidden = false;
+    }
+  }
 
   $("analyze").onclick = () => perform(async () => {
     clearTimeout(refreshTimer);
@@ -366,7 +405,7 @@
     render(await response.json());
   });
   $("convert").onclick = () => {
-    if (!state || dirty || state.phase !== "ready") return;
+    if (!state || dirty || state.phase !== "ready" || state.summary.convertible === 0) return;
     const s = state.summary, overwrite = state.config.mode === "overwrite";
     $("confirmMessage").textContent = "Detectados: " + s.detected + ". Se espera convertir " + s.convertible +
       ". Compatibles: " + s.compatible + ". Ya convertidos: " + s.existing + ". Errores de analisis: " + s.errors +
@@ -441,7 +480,7 @@
       $("shortcuts").replaceChildren(...next.shortcuts.map((entry) => {
         const button = document.createElement("button");
         button.type = "button";
-        button.textContent = entry.name;
+        button.textContent = entry.name + (entry.fileSystem ? " · " + entry.fileSystem : "");
         button.onclick = () => loadFolders(entry.path);
         return button;
       }));

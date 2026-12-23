@@ -50,6 +50,9 @@ La aplicacion macOS detecta la arquitectura y usa el FFmpeg correspondiente.
    En el explorador integrado, macOS muestra el nombre del punto de montaje;
    Linux muestra la etiqueta cuando esta disponible. Si no se puede leer una
    etiqueta, se indica junto a la ruta.
+   Tambien se muestra el sistema de archivos de los volumenes disponibles y
+   se avisa si el destino no es FAT/FAT32. La compatibilidad varia por modelo;
+   la aplicacion no formatea unidades.
 2. Elige guardar copias o sobrescribir. Puedes seleccionar el destino o
    escribir una carpeta nueva; dejarlo vacio usa `WAV-CDJ` dentro del origen.
    Elige la velocidad: **Normal** convierte un archivo a la vez y **Rapida**

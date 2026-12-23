@@ -37,7 +37,10 @@ func linuxMounts(data string, labels map[string]string) []folder {
 		if label == "" {
 			label = filepath.Base(path) + " (etiqueta no disponible)"
 		}
-		mounts = append(mounts, folder{Name: fmt.Sprintf("%s (%s)", label, path), Path: path})
+		mounts = append(mounts, folder{
+			Name: fmt.Sprintf("%s (%s)", label, path), Path: path,
+			FileSystem: linuxFilesystemName(after[0]),
+		})
 		seen[path] = true
 	}
 	return mounts

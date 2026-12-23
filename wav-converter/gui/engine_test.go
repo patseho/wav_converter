@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -139,6 +140,29 @@ func TestCopiesAndRepeatedAnalysis(t *testing.T) {
 	s = waitPhase(t, a)
 	if s.Summary != (summary{Detected: 3, Compatible: 1, Existing: 1, Errors: 1}) {
 		t.Fatalf("la segunda pasada no omitio la conversion: %+v", s)
+	}
+}
+
+func TestConversionRequiresPendingFiles(t *testing.T) {
+	root := t.TempDir()
+	writeWAV(t, filepath.Join(root, "compatible.wav"), 16, 44100, 2, false)
+	a := newApplication(testTools(t))
+	t.Cleanup(a.close)
+	if err := a.startAnalysis(config{Source: root, Mode: "copy"}); err != nil {
+		t.Fatal(err)
+	}
+	analyzed := waitPhase(t, a)
+	if analyzed.Phase != "ready" || analyzed.Summary != (summary{Detected: 1, Compatible: 1}) {
+		t.Fatalf("analisis inesperado: %+v", analyzed)
+	}
+	if err := a.startConversion(analyzed.PlanID); err == nil {
+		t.Fatal("se inicio una conversion sin archivos pendientes")
+	}
+	if got := a.snapshot(); got.Phase != "ready" {
+		t.Fatalf("la aplicacion salio del estado listo: %+v", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, "WAV-CDJ")); !os.IsNotExist(err) {
+		t.Fatal("se creo el destino sin archivos pendientes")
 	}
 }
 
@@ -456,7 +480,7 @@ func TestFoldersAndHTTPConfirmation(t *testing.T) {
 		handler.ServeHTTP(w, r)
 		return w
 	}
-	for _, path := range []string{"/api/state", "/api/folders"} {
+	for _, path := range []string{"/api/state", "/api/folders", "/api/filesystem?path=%2F"} {
 		if got := request("GET", path, "", "", "").Code; got != http.StatusUnauthorized {
 			t.Fatalf("se permitio acceso sin sesion: %d", got)
 		}
@@ -491,6 +515,14 @@ func TestFoldersAndHTTPConfirmation(t *testing.T) {
 	listing, err := listFolders(root)
 	if err != nil || len(listing.Folders) != 1 || listing.Folders[0].Path != child {
 		t.Fatalf("selector de carpetas incorrecto: %+v %v", listing, err)
+	}
+	filesystem, err := filesystemForPath(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w = request("GET", "/api/filesystem?path="+url.QueryEscape(root), "", "test-token", "")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"fileSystem":"`+filesystem+`"`) {
+		t.Fatalf("sistema de archivos incorrecto: %d %s", w.Code, w.Body)
 	}
 	missing := filepath.Join(root, "new", "output")
 	c, err := normalizeConfig(config{Source: child, Destination: root, Mode: "copy"})
